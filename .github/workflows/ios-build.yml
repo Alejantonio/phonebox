@@ -1,0 +1,49 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios/PhoneBox/**'
+      - '.github/workflows/ios-build.yml'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios/PhoneBox
+        run: xcodegen generate --spec project.yml
+
+      - name: Build unsigned app
+        working-directory: ios/PhoneBox
+        run: |
+          xcodebuild \
+            -project PhoneBox.xcodeproj \
+            -scheme PhoneBox \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package IPA
+        working-directory: ios/PhoneBox
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/PhoneBox.app Payload/
+          zip -r PhoneBox-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneBox-unsigned-ipa
+          path: ios/PhoneBox/PhoneBox-unsigned.ipa
